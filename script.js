@@ -69,29 +69,39 @@
 
   // ---- Grid & reference sampling ------------------------------------------
   function buildGrid() {
-    W = window.innerWidth;
-    H = window.innerHeight;
-    canvas.width = W;
-    canvas.height = H;
+    W = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
+    H = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Target ~150-230 columns for crisp detail at smooth 60 FPS on desktop & mobile
-    fontSize = Math.max(7, Math.min(12, Math.round(Math.min(W, H) / 72)));
+    // Responsive font size so both mobile and 4K desktop get crisp ASCII density
+    const minDim = Math.min(W, H);
+    fontSize = W < 640
+      ? Math.max(5, Math.min(8, Math.round(W / 62)))
+      : Math.max(7, Math.min(12, Math.round(minDim / 72)));
     ctx.font = `bold ${fontSize}px Consolas, Menlo, "DejaVu Sans Mono", monospace`;
     ctx.textBaseline = 'top';
-    cw = Math.max(5, Math.ceil(ctx.measureText('M').width));
-    ch = Math.max(8, Math.ceil(fontSize * 1.25));
+    cw = Math.max(4, Math.ceil(ctx.measureText('M').width));
+    ch = Math.max(7, Math.ceil(fontSize * 1.25));
 
     COLS = Math.max(40, Math.floor(W / cw));
     ROWS = Math.max(24, Math.floor(H / ch));
     const N = COLS * ROWS;
 
-    // Crop out black letterbox bars (rows 332..1268 of 1600x1600 -> 1600x936)
+    // Active 1600x936 photograph (rows 332..1268 of 1600x1600)
     const srcW = 1600;
     const srcH = 936;
     const gridAspect = (COLS * cw) / (ROWS * ch);
     const srcAspect = srcW / srcH;
 
-    if (srcAspect >= gridAspect) {
+    if (gridAspect < 1.05) {
+      // Portrait mobile/tablet: fit width (with slight 1.06x zoom) so both eyes & bindi stay framed
+      fitW = Math.round(COLS * 1.06);
+      fitH = Math.max(1, Math.round((fitW * cw / srcAspect) / ch));
+    } else if (srcAspect >= gridAspect) {
+      // Landscape/desktop: cover-fit edge-to-edge
       fitH = ROWS;
       fitW = Math.max(COLS, Math.round((ROWS * ch * srcAspect) / cw));
     } else {
@@ -107,6 +117,8 @@
     off.width = COLS;
     off.height = ROWS;
     const octx = off.getContext('2d');
+    octx.fillStyle = '#000000';
+    octx.fillRect(0, 0, COLS, ROWS);
     octx.drawImage(sourceImage, 0, 332, 1600, 936, -cropOx, -cropOy, fitW, fitH);
     const pixels = octx.getImageData(0, 0, COLS, ROWS).data;
 
@@ -594,10 +606,15 @@
     window.addEventListener('keydown', handleUnlockGesture);
 
     let resizeTimer = null;
-    window.addEventListener('resize', () => {
+    const handleResize = () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(buildGrid, 150);
-    });
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleResize);
+    }
   }
 
   init();
