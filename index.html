@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gaze — ASCII Portrait Experience</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Loading State -->
+  <div id="loader" class="loader" aria-live="polite" aria-label="Loading experience">
+    <div class="loader-ring"></div>
+    <span class="loader-text">Preparing Canvas</span>
+  </div>
+
+  <!-- Full-Screen ASCII Canvas -->
+  <main id="stage" class="stage" aria-label="Full-screen ASCII eye animation">
+    <canvas id="ascii-canvas" class="ascii-canvas"></canvas>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
