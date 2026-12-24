@@ -46,6 +46,7 @@
   let sourceImage = null;
 
   let startTime = performance.now();
+  let lastRenderTime = 0;
   let mainMusicStarted = false;
 
   // ---- Math helpers -------------------------------------------------------
@@ -71,20 +72,19 @@
   function buildGrid() {
     W = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
     H = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Responsive font size so both mobile and 4K desktop get crisp ASCII density
-    const minDim = Math.min(W, H);
+    // Responsive font size: keeps ~80-150 columns across mobile, tablet & desktop for fast 30-60 FPS
     fontSize = W < 640
-      ? Math.max(5, Math.min(8, Math.round(W / 62)))
-      : Math.max(7, Math.min(12, Math.round(minDim / 72)));
+      ? Math.max(6, Math.min(9, Math.round(W / 52)))
+      : Math.max(9, Math.min(14, Math.round(Math.max(W, H) / 120)));
     ctx.font = `bold ${fontSize}px Consolas, Menlo, "DejaVu Sans Mono", monospace`;
     ctx.textBaseline = 'top';
-    cw = Math.max(4, Math.ceil(ctx.measureText('M').width));
-    ch = Math.max(7, Math.ceil(fontSize * 1.25));
+    cw = Math.max(5, Math.ceil(ctx.measureText('M').width));
+    ch = Math.max(8, Math.ceil(fontSize * 1.25));
 
     COLS = Math.max(40, Math.floor(W / cw));
     ROWS = Math.max(24, Math.floor(H / ch));
@@ -97,8 +97,8 @@
     const srcAspect = srcW / srcH;
 
     if (gridAspect < 1.05) {
-      // Portrait mobile/tablet: fit width (with slight 1.06x zoom) so both eyes & bindi stay framed
-      fitW = Math.round(COLS * 1.06);
+      // Portrait mobile/tablet: fit full face width so both eyes, brows, and bindi are never cropped
+      fitW = COLS;
       fitH = Math.max(1, Math.round((fitW * cw / srcAspect) / ch));
     } else if (srcAspect >= gridAspect) {
       // Landscape/desktop: cover-fit edge-to-edge
@@ -136,6 +136,9 @@
     FRAD = new Float32Array(N);
     DEPTH = new Float32Array(N);
 
+    const aspectX = Math.max(1, gridAspect);
+    const aspectY = gridAspect < 1 ? 1 / gridAspect : 1;
+
     for (let r = 0; r < ROWS; r++) {
       const gy = (r + 0.5 + cropOy) / fitH;
       const fy = (r / Math.max(1, ROWS - 1)) * 2 - 1;
@@ -147,7 +150,7 @@
         GY[idx] = gy;
         FX[idx] = fx;
         FY[idx] = fy;
-        FRAD[idx] = Math.hypot(fx * 1.1, fy);
+        FRAD[idx] = Math.hypot(fx * aspectX, fy * aspectY);
 
         const faceR2 = ((gx - 0.47) / 0.34) ** 2 + ((gy - 0.54) / 0.42) ** 2;
         const noseR2 = ((gx - 0.47) / 0.11) ** 2 + ((gy - 0.56) / 0.35) ** 2;
@@ -361,6 +364,13 @@
   const buckets = new Map();
 
   function render(nowMs) {
+    // Cap at ~35 FPS so mobile & 120Hz displays stay cool and responsive
+    if (nowMs - lastRenderTime < 28) {
+      requestAnimationFrame(render);
+      return;
+    }
+    lastRenderTime = nowMs;
+
     const t = (nowMs - startTime) * 0.001;
     const N = COLS * ROWS;
 
